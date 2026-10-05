@@ -112,7 +112,10 @@ cd ../web && INTERNAL_API_URL=http://localhost:8000 npm run dev
 5. Adjust anything on the timeline (trim handles, `S` to split, `⌫` ripple delete, drag to move, `⌘Z`).
 6. AI tab → "Create three 45-second Shorts from the strongest sections." → Apply → pick a Short in the
    timeline switcher (9:16, subject tracking, captions, jump cuts).
-7. Export tab → preset → **Render** → play in the preview or download the MP4 (plus SRT/VTT/OTIO/EDL/FCPXML).
+7. **Edit like this** → drop in a reference video you like → CutPilot measures its pacing, jump cuts,
+   punch-ins, zooms, captions, B-roll, music level, colour and intro/outro into a reusable style → **Edit my
+   footage like this** → review the style-match report in chat → Preview → Apply.
+8. Export tab → preset → **Render** → play in the preview or download the MP4 (plus SRT/VTT/OTIO/EDL/FCPXML).
 
 ## Documentation
 

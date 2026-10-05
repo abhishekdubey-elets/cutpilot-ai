@@ -54,6 +54,8 @@ export interface Playback {
   audio: { clip: Clip; sourceTime: number }[]; // independent audio clips (music etc.)
   captions: Clip[];
   zoom: { scale: number; x: number; y: number } | null;
+  /** CSS approximation of color_adjustment effects (exact grading happens at render time). */
+  filter: string | null;
 }
 
 export function playbackAt(doc: TimelineDocument, t: number): Playback {
@@ -96,12 +98,28 @@ export function playbackAt(doc: TimelineDocument, t: number): Playback {
       const d = fx.duration ?? zc.duration;
       if (t >= s && t < s + d) {
         const scale = Number(fx.params.scale ?? 1.12);
-        const p = Math.min(1, (t - s) / Math.min(0.4, d)); // quick ease-in for the preview
+        // Punch-ins ("hold") are instant; emphasis zooms ease in quickly in the preview.
+        const p = fx.params.ease === "hold" ? 1 : Math.min(1, (t - s) / Math.min(0.4, d));
         zoom = { scale: 1 + (scale - 1) * p, x: Number(fx.params.x ?? 0.5), y: Number(fx.params.y ?? 0.5) };
       }
     }
   }
-  return { video, base, overlays, audio, captions, zoom };
+  let filter: string | null = null;
+  if (zc) {
+    const parts: string[] = [];
+    for (const fx of zc.effects) {
+      if (fx.type !== "color_adjustment" || !fx.enabled) continue;
+      const s = zc.timeline_start + (fx.start ?? 0);
+      if (t < s || t >= s + (fx.duration ?? zc.duration)) continue;
+      const num = (k: string, d: number) => (typeof fx.params[k] === "number" ? (fx.params[k] as number) : d);
+      parts.push(`saturate(${num("saturation", 1)})`, `contrast(${num("contrast", 1)})`, `brightness(${1 + num("brightness", 0)})`);
+      const warmth = num("warmth", 0);
+      if (warmth > 0) parts.push(`sepia(${Math.min(0.5, warmth * 1.2)})`);
+      if (warmth < 0) parts.push(`hue-rotate(${Math.max(-25, warmth * 60)}deg)`);
+    }
+    filter = parts.length ? parts.join(" ") : null;
+  }
+  return { video, base, overlays, audio, captions, zoom, filter };
 }
 
 /** Next timeline time (> t) where the playback composition changes — used to schedule source switches. */

@@ -259,6 +259,7 @@ function TimelinePlayer({ doc, assetById }: { doc: TimelineDocument; assetById: 
                 transform: i === active && playback.zoom ? `scale(${playback.zoom.scale})` : undefined,
                 transformOrigin: playback.zoom ? `${playback.zoom.x * 100}% ${playback.zoom.y * 100}%` : "center",
                 transition: "transform 80ms linear",
+                filter: i === active && playback.filter ? playback.filter : undefined,
                 objectPosition: reframe && reframe.keyframes?.length ? `${(reframe.keyframes[0]?.x ?? 0.5) * 100}% 50%` : "center",
               }}
             />

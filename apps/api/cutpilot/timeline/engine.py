@@ -263,6 +263,18 @@ def _op_split(doc: TimelineDocument, op: EditOperation) -> None:
                 targets.append(doc.find_clip(clip.linked_clip_id))
             except KeyError:
                 pass
+    elif op.params.get("primary_only"):
+        # Cut only the main picture (and its linked audio) — captions, overlays and music stay whole.
+        primary = doc.primary_video_track()
+        clip = doc.clip_at(primary, at)
+        if clip is None:
+            raise OperationError("no primary video clip at split point")
+        targets = [(primary, clip)]
+        if clip.linked_clip_id:
+            try:
+                targets.append(doc.find_clip(clip.linked_clip_id))
+            except KeyError:
+                pass
     else:
         targets = [
             (t, c)

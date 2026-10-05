@@ -1,4 +1,5 @@
 "use client";
+import { apiUrl } from "@/lib/api";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useDropzone } from "react-dropzone";
 import { AlertTriangle, CheckCircle2, Film, FileAudio, Image as ImageIcon, Loader2, Music, RotateCcw, Trash2, Upload, X, Clapperboard, Pencil } from "lucide-react";
@@ -181,7 +182,7 @@ function AssetCard({ asset, projectId }: { asset: MediaAsset; projectId: string 
           <div className="relative aspect-video bg-black/40">
             {asset.thumbnail_url ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={asset.thumbnail_url} alt="" className="size-full object-cover" loading="lazy" />
+              <img src={apiUrl(asset.thumbnail_url)} alt="" className="size-full object-cover" loading="lazy" />
             ) : (
               <div className="flex size-full items-center justify-center text-fg-subtle"><KindIcon asset={asset} /></div>
             )}

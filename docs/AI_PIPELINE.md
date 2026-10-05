@@ -59,6 +59,41 @@ an `EDIT_PLANNING` job and the assistant message carries a `proposal` (`pending 
 - B-roll: `services/broll_service.py` — `BrollProvider` interface; library matching by filename + vision
   descriptions. Stock providers plug in here.
 
+## Edit Like This (style transfer)
+
+Upload a reference video (asset kind `reference`, never placed on the timeline) and CutPilot learns its
+editing style into a reusable, per-user **style profile**, then restyles any project's footage as a normal
+chat proposal (preview / apply / reject).
+
+**Measured, not guessed** — `analysis/style.py` samples the proxy at 8 fps:
+
+| Signal | How it is measured |
+|---|---|
+| Shot boundaries | colour-histogram distance (hard cuts), small-image difference spikes with similar colours (jump cuts), runs of moderate steps (dissolves), black runs (dips) |
+| Punch-ins / zooms | ORB features + RANSAC similarity scale across jump cuts (median of 3x3 frame pairs) and inside shots (median zoom rate over overlapping 4-frame pairs) |
+| B-roll | YuNet face presence per shot; shots without the on-camera speaker in a talking-head video |
+| Captions | bright-glyph/dark-outline stroke rows forming a compact centred block per band; change rate from the glyph patch |
+| Look | median saturation, brightness, Lab contrast and warmth (b*) |
+| Pauses / music | Silero VAD (bundled with faster-whisper) for speech; bed level and tonality (spectral flatness) in non-speech audio, relative to the voice |
+| Intro / outro | first-shot length, cuts in the first 5 s, title card, fade-in/out, static end card |
+
+Calibrated on synthetic references with known edits (see `tests/test_style.py`): cuts within one sample,
+punch-in scale ±0.04, zoom scale ±0.06, caption change rate ±0.5/s, music bed level ±2.5 dB.
+
+`ai/style.py` turns the measurements into `StyleProfileData` (the JSON shown in the UI — frequencies are
+events per second). An LLM only names the style and describes caption typography from a few frames; if
+no provider is available the profile is still complete.
+
+**Applying** — `ai/style_apply.py` is deterministic: tighten pauses to the reference's typical pause and
+drop fillers → split long takes at word gaps to the reference shot length (positional `split` with
+`params.primary_only`) → alternate held punch-ins (`zoom` with `ease: "hold"`) at the reference's punch-in
+rate → emphasis zooms on key statements → captions with the matched preset/position/words-per-cue → B-roll
+at the reference's density (library match, else suggestion markers) → music bed at the same level under
+the voice → colour match (`color_adjustment` with `warmth` → `colorbalance`) → transitions only at real
+scene changes → fades. Each component can be toggled and scaled by an intensity (25–100 %). The proposal
+carries a `style_report` comparing reference / before / after (shot length, cuts/min, zooms/min, captions,
+music). In chat, the `list_style_profiles` and `apply_style` tools do the same.
+
 ## Cost control
 
 - Vision only on sampled frames (`max_frames` default 48), low-detail images.

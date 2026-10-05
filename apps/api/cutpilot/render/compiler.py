@@ -192,6 +192,11 @@ class Compiler:
                 )
                 if eq:
                     out.append(f"eq={eq}{en}")
+                warmth = float(p.get("warmth", 0.0))  # > 0 warmer: lift reds, pull blues
+                if abs(warmth) >= 0.005:
+                    w = _f(max(-0.5, min(0.5, warmth)))
+                    nw = _f(-max(-0.5, min(0.5, warmth)))
+                    out.append(f"colorbalance=rs={w}:rm={w}:rh={w}:bs={nw}:bm={nw}:bh={nw}{en}")
             elif fx.type == "lut" and p.get("file"):
                 out.append(f"lut3d=file='{_esc(Path(str(p['file'])))}'{en}")
             elif fx.type in ("blur",):
@@ -215,6 +220,9 @@ class Compiler:
                 s = float(fx.params.get("scale", 1.12))
                 t0 = float(fx.start or 0.0)
                 d = float(fx.duration or (seg_duration - t0))
+                if fx.params.get("ease") == "hold":  # punch-in: constant framing for the whole span
+                    terms.append(f"({_f(s - 1)})*between(t,{_f(t0)},{_f(t0 + d)})")
+                    continue
                 r = max(0.1, min(0.4, d / 3))
                 terms.append(
                     f"({_f(s - 1)})*clip(min((t-{_f(t0)})/{_f(r)},({_f(t0 + d)}-t)/{_f(r)}),0,1)"

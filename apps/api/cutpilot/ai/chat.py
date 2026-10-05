@@ -34,6 +34,7 @@ class ChatOutcome:
     side_effects: list[dict[str, Any]]
     rejected: list[dict[str, Any]]
     duration_after: float
+    extras: dict[str, Any]
 
 
 def run_chat(
@@ -136,6 +137,7 @@ def run_chat(
         side_effects=ts.side_effects,
         rejected=rejected,
         duration_after=dry.document.duration(),
+        extras=ts.extras,
     )
 
 

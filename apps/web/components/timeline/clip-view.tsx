@@ -1,4 +1,5 @@
 "use client";
+import { apiUrl } from "@/lib/api";
 import { memo } from "react";
 import { Captions, Image as ImageIcon, Link2, Music, ZoomIn, Type, Volume2, VolumeX, Scissors, Trash2, Unlink, Gauge, Blend, ArrowRightLeft } from "lucide-react";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuShortcut, ContextMenuTrigger } from "@/components/ui/context-menu";
@@ -39,7 +40,7 @@ export const ClipView = memo(function ClipView({ clip, track, zoom, height, sele
   const width = Math.max(2, clip.duration * zoom);
   const underPlayhead = playhead >= clip.timeline_start && playhead < clip.timeline_start + clip.duration;
   const showWave = (clip.kind === "audio" || clip.kind === "music" || (clip.kind === "video" && track.kind === "audio")) && !!clip.asset_id;
-  const thumb = clip.kind === "video" || clip.kind === "broll" || clip.kind === "image" ? asset?.thumbnail_url : undefined;
+  const thumb = clip.kind === "video" || clip.kind === "broll" || clip.kind === "image" ? apiUrl(asset?.thumbnail_url) : undefined;
   const Icon = clip.kind === "music" ? Music : clip.kind === "caption" ? Captions : clip.kind === "text" ? Type : clip.kind === "image" || clip.kind === "broll" ? ImageIcon : null;
   return (
     <ContextMenu>

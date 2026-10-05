@@ -116,6 +116,7 @@ def run_chat_task(
             "warnings": outcome.warnings,
             "rejected": outcome.rejected,
             "side_effects": outcome.side_effects,
+            **outcome.extras,  # e.g. style + style_report from apply_style
             "timeline_id": str(timeline.id),
             "base_version_id": str(version.id),
         }

@@ -13,6 +13,7 @@ CSRF_HEADER = "x-requested-with"
 # Storage layout under projects/{project_id}/
 STORAGE_DIRS = (
     "originals",
+    "references",
     "proxies",
     "audio",
     "thumbnails",

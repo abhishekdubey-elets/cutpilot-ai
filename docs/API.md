@@ -43,6 +43,13 @@ errors use `{"error": {"code", "message", "details"}}`. Authentication: httpOnly
 `POST /projects/{id}/reframe/track` · `GET /projects/{id}/broll/search?q=` · `POST …/broll/resolve` ·
 `POST …/broll/place` · `POST /projects/{id}/multicam/sync`
 
+## Edit Like This
+`GET /style-profiles` · `GET|PATCH|DELETE /style-profiles/{id}` · `POST /style-profiles/{id}/reanalyze` ·
+`POST /projects/{id}/style-profiles` `{asset_id, name?}` (202; analysis job `STYLE_ANALYSIS`) ·
+`POST /projects/{id}/style-profiles/{sid}/apply` `{intensity, pacing, jump_cuts, zooms, captions, broll, music,
+color, transitions, intro_outro, timeline_id?}` → chat proposal (job `STYLE_APPLY`, `proposal.style_report`).
+Upload references with `kind: "reference"`; events: `style.updated` on the user channel.
+
 ## Render & export
 `GET /render/presets` · `POST /projects/{id}/render` · `GET /projects/{id}/renders[/{rid}]` ·
 `POST /projects/{id}/exports` `{format: mp4|srt|vtt|ass|otio|edl|fcpxml}` · `GET /projects/{id}/exports` ·

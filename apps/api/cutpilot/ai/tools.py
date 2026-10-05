@@ -21,6 +21,7 @@ from cutpilot.ai.context import (
 )
 from cutpilot.ai.planner import PlanRequest, get_planner
 from cutpilot.ai.providers.base import ToolSpec
+from cutpilot.timeline.engine import apply_operations
 from cutpilot.timeline.operations import EditOperation
 
 
@@ -36,6 +37,7 @@ class ToolSession:
     side_effects: list[dict[str, Any]] = field(
         default_factory=list
     )  # e.g. jobs requested (shorts, render)
+    extras: dict[str, Any] = field(default_factory=dict)  # e.g. style match report
 
 
 def _num(v: Any, default: float | None = None) -> float | None:
@@ -206,6 +208,48 @@ TOOL_SPECS: list[ToolSpec] = [
                 "platform": {"type": "string"},
             },
             "required": [],
+        },
+    ),
+    ToolSpec(
+        "list_style_profiles",
+        "List the user's saved editing styles (learned from reference videos with 'Edit Like This').",
+        {"type": "object", "properties": {}},
+    ),
+    ToolSpec(
+        "apply_style",
+        "Restyle the footage like a saved reference style: pacing, jump cuts/punch-ins, zooms, captions, "
+        "B-roll, music level, colour, transitions, intro/outro. Use alone (not combined with other edits).",
+        {
+            "type": "object",
+            "properties": {
+                "style": {
+                    "type": "string",
+                    "description": "Style name or id from list_style_profiles",
+                },
+                "intensity": {
+                    "type": "number",
+                    "description": "0.25 (subtle) .. 1 (match the reference)",
+                },
+                "skip": {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "pacing",
+                            "jump_cuts",
+                            "zooms",
+                            "captions",
+                            "broll",
+                            "music",
+                            "color",
+                            "transitions",
+                            "intro_outro",
+                        ],
+                    },
+                    "description": "Parts of the style the user does not want",
+                },
+            },
+            "required": ["style"],
         },
     ),
     ToolSpec(
@@ -440,6 +484,65 @@ def run_tool(ts: ToolSession, name: str, args: dict[str, Any]) -> str:
             }
         )
         return "Short generation will start when the user confirms (it appears as a job)."
+    if name == "list_style_profiles":
+        from sqlalchemy import select
+
+        from cutpilot.db.models import StyleProfile
+        from cutpilot.services.style_runtime import profile_summary_line
+
+        if ts.user_id is None:
+            return "No user context."
+        rows = (
+            ts.session.execute(
+                select(StyleProfile)
+                .where(StyleProfile.owner_id == ts.user_id)
+                .order_by(StyleProfile.created_at.desc())
+            )
+            .scalars()
+            .all()
+        )
+        if not rows:
+            return "No saved styles. The user can add one with 'Edit like this' (upload a reference video)."
+        return json.dumps(
+            [{**profile_summary_line(r), "status": r.status} for r in rows[:20]], default=str
+        )
+    if name == "apply_style":
+        from cutpilot.ai.style_apply import COMPONENTS, StyleApplyOptions
+        from cutpilot.services.style_runtime import find_profile_by_name, prepare_style_plan
+
+        if ts.user_id is None:
+            return "No user context."
+        row = find_profile_by_name(ts.session, ts.user_id, str(args.get("style", "")))
+        if row is None:
+            return (
+                "No ready style with that name. Call list_style_profiles to see the saved styles."
+            )
+        skip = {s for s in args.get("skip", []) or [] if s in COMPONENTS}
+        opts = StyleApplyOptions.from_dict(
+            {
+                **{c: c not in skip for c in COMPONENTS},
+                "intensity": _num(args.get("intensity"), 1.0),
+            }
+        )
+        # Build on top of anything already staged in this turn.
+        base = apply_operations(ctx.document, ts.staged).document if ts.staged else None
+        plan = prepare_style_plan(ts.session, ctx, row, opts, base_document=base)
+        ts.staged.extend(plan.operations)
+        ts.plan_summary = plan.summary
+        ts.plan_delta = plan.estimated_duration_delta
+        ts.warnings.extend(plan.warnings + plan.notes)
+        ts.extras["style"] = {"id": str(row.id), "name": row.name}
+        ts.extras["style_report"] = plan.report
+        return json.dumps(
+            {
+                "summary": plan.summary,
+                "operations_staged": len(plan.operations),
+                "report": plan.report,
+                "warnings": plan.warnings,
+                "notes": plan.notes,
+            },
+            default=str,
+        )
     if name == "render_video":
         ts.side_effects.append({"kind": "render", "preset": args.get("preset", "youtube_1080p")})
         return "Render will start when the user confirms."

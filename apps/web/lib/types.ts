@@ -404,6 +404,81 @@ export interface ChatProposal {
   jobs?: { kind: string; job_id?: string; render_id?: string }[];
   provider?: string;
   model?: string;
+  style?: { id: string; name: string };
+  style_report?: StyleReport;
+}
+
+/* ── Edit Like This ─────────────────────────────────────────────────────── */
+
+export interface StyleStats {
+  duration: number;
+  average_shot_duration: number;
+  cuts_per_minute: number;
+  zooms_per_minute: number;
+  captions: boolean;
+  broll_ratio: number;
+  music: boolean;
+}
+
+export interface StyleReport {
+  reference: StyleStats;
+  before: StyleStats;
+  after: StyleStats;
+  operation_counts: Record<string, number>;
+  intensity: number;
+}
+
+export type StylePacing = "slow" | "medium" | "fast" | "very_fast";
+export type StyleLevel = "none" | "low" | "medium" | "high";
+
+export interface StyleProfileData {
+  duration: number;
+  average_shot_duration: number;
+  median_shot_duration: number;
+  cuts_per_minute: number;
+  jump_cut_frequency: number;
+  zoom_frequency: number;
+  smooth_zoom_frequency: number;
+  punch_in_ratio: number;
+  punch_in_scale: number;
+  zoom_scale: number;
+  caption_style: "none" | "clean" | "dynamic" | "karaoke" | "boxed";
+  caption: { style: string; preset: string | null; position: "top" | "center" | "bottom"; presence: number; changes_per_second: number; words_per_cue: number; uppercase: boolean; highlight_color: string | null; text_color: string | null; background: boolean; animation: string };
+  broll_density: StyleLevel;
+  broll_ratio: number;
+  talking_head: boolean;
+  framing: "closeup" | "medium" | "wide";
+  music_presence: boolean;
+  music_level_db: number | null;
+  music_to_voice_db: number | null;
+  music_intensity: StyleLevel;
+  transitions: { cut: number; jump_cut: number; crossfade: number; fade_black: number; dominant: string };
+  pacing: StylePacing;
+  pause_target: number;
+  speech_ratio: number;
+  loudness_lufs: number | null;
+  color: { saturation: number; brightness: number; contrast: number; warmth: number; colorfulness: number; look: string };
+  intro: { style: string; hook_seconds: number; fade_in: boolean; title_card: boolean; cuts_first_5s: number };
+  outro: { style: string; fade_out: boolean; end_card_seconds: number };
+  summary: string;
+  notes: string[];
+}
+
+export interface StyleProfile {
+  id: string;
+  project_id: string | null;
+  source_asset_id: string | null;
+  job_id: string | null;
+  name: string;
+  status: "waiting" | "analyzing" | "ready" | "failed";
+  error: string | null;
+  source_filename: string;
+  source_duration: number | null;
+  profile: Partial<StyleProfileData>;
+  thumbnail_url: string | null;
+  created_at: string;
+  updated_at: string;
+  metrics?: Record<string, unknown>;
 }
 
 export interface ChatMessage {

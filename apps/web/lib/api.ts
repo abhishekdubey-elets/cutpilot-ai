@@ -103,6 +103,12 @@ export const apiPut = <T>(path: string, body?: unknown, query?: RequestOptions["
 export const apiPatch = <T>(path: string, body?: unknown) => api<T>(path, { method: "PATCH", body });
 export const apiDelete = <T>(path: string) => api<T>(path, { method: "DELETE" });
 
+/** Resolve a server-provided "/api/..." URL against the API base (absolute in split deployments). */
+export function apiUrl(path: string | null | undefined): string | undefined {
+  if (!path) return undefined;
+  return path.startsWith("/api/") ? `${API_BASE}${path.slice(4)}` : path;
+}
+
 export function mediaUrl(assetId: string, variant: "stream" | "download" = "stream"): string {
   return `${API_BASE}/assets/${assetId}/${variant}`;
 }

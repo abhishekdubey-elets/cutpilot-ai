@@ -90,6 +90,7 @@ def _iter_frames(video: Path, fps: float, width: int = 480):
     cmd = [
         settings.ffmpeg_path,
         "-hide_banner",
+        "-nostdin",
         "-loglevel",
         "error",
         "-i",
@@ -99,7 +100,7 @@ def _iter_frames(video: Path, fps: float, width: int = 480):
         "-f",
         "rawvideo",
         "-pix_fmt",
-        "gray",
+        "bgr24",  # 3 bytes/pixel: matches frame_bytes and what FaceDetectorYN expects
         "pipe:1",
     ]
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)

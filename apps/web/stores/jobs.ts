@@ -70,4 +70,6 @@ export const JOB_LABEL: Record<string, string> = {
   REFRAME_TRACKING: "Tracking subject",
   RENDERING: "Rendering",
   EXPORT: "Exporting",
+  STYLE_ANALYSIS: "Learning editing style",
+  STYLE_APPLY: "Applying editing style",
 };

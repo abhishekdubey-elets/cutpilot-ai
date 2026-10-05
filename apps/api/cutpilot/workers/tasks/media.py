@@ -343,6 +343,10 @@ def _process_asset_derivatives(
     ctx.progress(0.95, "Updating timeline")
     if asset.kind == "original" and (info.has_video or info.has_audio):
         _add_to_primary_timeline(session, asset, info)
+    if asset.kind == "reference":
+        from cutpilot.services.style_runtime import dispatch_waiting_profiles
+
+        dispatch_waiting_profiles(session, asset)
     sync_publisher.publish(
         "upload.completed", {"asset_id": str(asset.id), **result}, project_id=asset.project_id
     )

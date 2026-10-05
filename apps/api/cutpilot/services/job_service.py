@@ -31,6 +31,8 @@ JOB_TYPES = {
     "REFRAME_TRACKING",
     "RENDERING",
     "EXPORT",
+    "STYLE_ANALYSIS",
+    "STYLE_APPLY",
 }
 
 

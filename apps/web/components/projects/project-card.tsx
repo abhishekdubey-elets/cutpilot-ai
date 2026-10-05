@@ -1,4 +1,5 @@
 "use client";
+import { apiUrl } from "@/lib/api";
 import Link from "next/link";
 import { useState } from "react";
 import { Archive, ArchiveRestore, Copy, Film, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
@@ -26,7 +27,7 @@ export function ProjectCard({ project }: { project: Project }) {
         <div className="relative aspect-video w-full bg-panel-2">
           {project.thumbnail_url ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={project.thumbnail_url} alt="" className="size-full object-cover" />
+            <img src={apiUrl(project.thumbnail_url)} alt="" className="size-full object-cover" />
           ) : (
             <div className="flex size-full items-center justify-center text-fg-subtle">
               <Film className="size-7" />

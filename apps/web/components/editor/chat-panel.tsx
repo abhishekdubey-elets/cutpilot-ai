@@ -11,7 +11,7 @@ import { ApiError } from "@/lib/api";
 import { useAssets } from "@/lib/assets";
 import { useChatMutations, useChatSessions } from "@/lib/chat";
 import { useAIUsage } from "@/lib/creator";
-import type { ChatMessage, ChatSession, EditOperation } from "@/lib/types";
+import type { ChatMessage, ChatSession, EditOperation, StyleReport } from "@/lib/types";
 import { cn, formatDuration, formatTime, relativeTime } from "@/lib/utils";
 import { useEditorStore } from "@/stores/editor";
 import { useJobsStore } from "@/stores/jobs";
@@ -194,6 +194,7 @@ function MessageBubble({ projectId, msg }: { projectId: string; msg: ChatMessage
                   <Badge variant={p.status === "applied" ? "success" : p.status === "rejected" ? "secondary" : "default"}>{p.status}</Badge>
                 </div>
                 {p.summary && p.summary !== msg.content && <div className="mb-1.5 text-fg-muted">{p.summary}</div>}
+                {p.style_report && <StyleMatch report={p.style_report} name={p.style?.name} />}
                 <ul className="mb-1.5 space-y-0.5 text-[12px]">
                   {groups.map((g) => (
                     <li key={g.label} className="flex justify-between"><span>{g.count} {g.label}</span>{g.seconds > 0 && <span className="text-mono text-fg-subtle">−{formatTime(g.seconds)}</span>}</li>
@@ -233,6 +234,42 @@ function MessageBubble({ projectId, msg }: { projectId: string; msg: ChatMessage
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+function StyleMatch({ report, name }: { report: StyleReport; name?: string }) {
+  const rows: { label: string; key: keyof StyleReport["after"]; fmt: (v: number | boolean) => string; lowerIsCloser?: boolean }[] = [
+    { label: "Avg shot", key: "average_shot_duration", fmt: (v) => `${Number(v).toFixed(1)}s` },
+    { label: "Cuts / min", key: "cuts_per_minute", fmt: (v) => Number(v).toFixed(0) },
+    { label: "Zooms / min", key: "zooms_per_minute", fmt: (v) => Number(v).toFixed(1) },
+    { label: "Captions", key: "captions", fmt: (v) => (v ? "yes" : "no") },
+    { label: "Music", key: "music", fmt: (v) => (v ? "yes" : "no") },
+  ];
+  return (
+    <div className="mb-1.5 rounded border border-border bg-panel-2 p-1.5">
+      <div className="mb-1 text-[10.5px] font-semibold uppercase tracking-wider text-fg-subtle">Style match{name ? ` · ${name}` : ""}</div>
+      <table className="w-full text-[11px]">
+        <thead>
+          <tr className="text-fg-subtle"><th className="text-left font-normal" /><th className="text-right font-normal">yours</th><th className="text-right font-normal">after</th><th className="text-right font-normal">reference</th></tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => {
+            const ref = report.reference[r.key];
+            const after = report.after[r.key];
+            const before = report.before[r.key];
+            const closer = typeof ref === "number" && typeof after === "number" && typeof before === "number" ? Math.abs(after - ref) <= Math.abs(before - ref) : after === ref;
+            return (
+              <tr key={r.label}>
+                <td className="text-fg-muted">{r.label}</td>
+                <td className="text-right text-mono text-fg-subtle">{r.fmt(before)}</td>
+                <td className={cn("text-right text-mono", closer ? "text-success" : "text-fg")}>{r.fmt(after)}</td>
+                <td className="text-right text-mono text-fg-muted">{r.fmt(ref)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </div>
   );
 }

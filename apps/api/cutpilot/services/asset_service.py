@@ -40,6 +40,7 @@ STORAGE_DIR_BY_KIND = {
     "broll": "originals",
     "music": "originals",
     "image": "originals",
+    "reference": "references",  # "Edit Like This" style references (never on the timeline)
 }
 
 

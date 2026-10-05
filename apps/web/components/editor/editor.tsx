@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowLeft, Bot, ClapperboardIcon, Download, FileText, History, SlidersHorizontal, Smartphone } from "lucide-react";
+import { ArrowLeft, Bot, ClapperboardIcon, Download, FileText, History, SlidersHorizontal, Smartphone, Wand2 } from "lucide-react";
 import { ShortsDialog } from "@/components/editor/creator-panel";
+import { StyleDialog } from "@/components/editor/style-dialog";
 import { Logo } from "@/components/layout/logo";
 import { JobsIndicator } from "@/components/editor/jobs-indicator";
 import { MediaPanel } from "@/components/editor/media-panel";
@@ -24,6 +25,7 @@ export function Editor({ projectId }: { projectId: string }) {
   const { data: project, isLoading } = useProject(projectId);
   const { leftTab, rightTab, set } = useEditorStore();
   const [shortsOpen, setShortsOpen] = useState(false);
+  const [styleOpen, setStyleOpen] = useState(false);
   useProjectEvents(projectId);
   useTimeline(projectId);
   useEffect(() => {
@@ -42,6 +44,8 @@ export function Editor({ projectId }: { projectId: string }) {
         </div>
         <div className="flex items-center gap-1">
           <JobsIndicator projectId={projectId} />
+          <Button variant="secondary" size="sm" onClick={() => setStyleOpen(true)}><Wand2 /> Edit like this</Button>
+          <StyleDialog projectId={projectId} open={styleOpen} onOpenChange={setStyleOpen} />
           <Button variant="secondary" size="sm" onClick={() => setShortsOpen(true)}><Smartphone /> Shorts & Reels</Button>
           <ShortsDialog projectId={projectId} open={shortsOpen} onOpenChange={setShortsOpen} highlightIds={[]} />
           <Button variant="ghost" size="sm" onClick={() => set({ rightTab: "versions" })}><History /> History</Button>
