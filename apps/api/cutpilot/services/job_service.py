@@ -33,6 +33,7 @@ JOB_TYPES = {
     "EXPORT",
     "STYLE_ANALYSIS",
     "STYLE_APPLY",
+    "THUMBNAIL_DESIGN",
 }
 
 

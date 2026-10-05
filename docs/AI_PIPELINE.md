@@ -59,6 +59,36 @@ an `EDIT_PLANNING` job and the assistant message carries a `proposal` (`pending 
 - B-roll: `services/broll_service.py` — `BrollProvider` interface; library matching by filename + vision
   descriptions. Stock providers plug in here.
 
+## Thumbnail studio
+
+`media/thumbnails.py` scores candidate frames (sharpness, exposure, contrast, face visibility/size,
+framing, text-safe area) and stores the best as full-resolution JPEGs. `media/thumbnail_design.py`
+(Pillow, deterministic) designs from a frame + headline:
+
+1. Face-aware crop to 16:9 / 9:16 / 1:1 with the subject on the third opposite the text; small faces are
+   punched in automatically (thumbnails are seen tiny).
+2. Enhancement: auto-levels, +saturation, +contrast, unsharp mask, vignette.
+3. Templates — **bold** (outlined caps over a darkening gradient), **split** (angled colour panel),
+   **boxed** (tilted labels, highlighted line in the accent), **minimal** (clean title bar).
+4. Headline set in Inter Display Black, binary-searched to the largest size that fits; a number phrase
+   ("30 DAYS") or the strongest word gets the accent colour.
+
+**Background removal / subject cut-out** — `media/segmentation.py` runs ISNet (DIS, Apache-2.0,
+~178 MB ONNX, ~1 s per 1024² frame on CPU) through onnxruntime; masks are refined (soft edges kept,
+stray islands removed), scored for usability (subject share, main-component share) and cached per candidate
+frame as PNG. With a usable mask the designer can put the cut-out subject over a blurred / dimmed /
+accent-colour / gradient background, scale it up from its base, add a white or accent outline, an accent
+glow and a drop shadow, and set the headline behind the subject (automatically brought back in front if
+the subject would hide more than 45 % of it). Frames without a detected face are framed on the subject's
+upper part. `GET …/thumbnail-designs/{id}/cutout` returns the subject as a transparent PNG.
+
+`ai/thumbnail_text.py` asks the LLM for 2-5 word headlines grounded in the content analysis (titles,
+hooks, key statements) and trims them to clean phrase ends; without a provider it falls back to the
+analysis' title suggestions / hooks / project name. Each design gets an explainable score (frame,
+subject size, text size, brevity, colour pop, clarity). Edits re-render synchronously in the API
+(`PATCH …/thumbnail-designs/{id}`), so the editor feels instant. The chat tool `design_thumbnail` stages
+a generation job that starts on Apply.
+
 ## Edit Like This (style transfer)
 
 Upload a reference video (asset kind `reference`, never placed on the timeline) and CutPilot learns its

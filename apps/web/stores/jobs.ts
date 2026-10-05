@@ -72,4 +72,5 @@ export const JOB_LABEL: Record<string, string> = {
   EXPORT: "Exporting",
   STYLE_ANALYSIS: "Learning editing style",
   STYLE_APPLY: "Applying editing style",
+  THUMBNAIL_DESIGN: "Designing thumbnails",
 };

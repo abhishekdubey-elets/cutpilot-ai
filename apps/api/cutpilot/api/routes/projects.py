@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Query
 from cutpilot.api.deps import CurrentUser, DBSession, OwnedProject, rate_limit
 from cutpilot.schemas.common import OkResponse, Page
 from cutpilot.schemas.project import ProjectCreate, ProjectOut, ProjectUpdate
-from cutpilot.services import project_service
+from cutpilot.services import project_service, thumbnail_service
 
 router = APIRouter(prefix="/projects", tags=["projects"], dependencies=[Depends(rate_limit)])
 
@@ -27,17 +27,23 @@ async def list_projects(
     rows, total, counts = await project_service.list_projects(
         db, user, include_archived=include_archived, limit=limit, offset=offset
     )
+    thumbs = await thumbnail_service.project_thumbnail_urls(db, [p.id for p in rows])
     items = []
     for p in rows:
         out = ProjectOut.model_validate(p)
         out.asset_count = counts.get(p.id, 0)
+        out.thumbnail_url = thumbs.get(p.id)
         items.append(out)
     return Page(items=items, total=total, limit=limit, offset=offset)
 
 
 @router.get("/{project_id}", response_model=ProjectOut)
-async def get_project(project: OwnedProject) -> ProjectOut:
-    return ProjectOut.model_validate(project)
+async def get_project(project: OwnedProject, db: DBSession) -> ProjectOut:
+    out = ProjectOut.model_validate(project)
+    out.thumbnail_url = (await thumbnail_service.project_thumbnail_urls(db, [project.id])).get(
+        project.id
+    )
+    return out
 
 
 @router.patch("/{project_id}", response_model=ProjectOut)

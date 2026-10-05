@@ -115,7 +115,11 @@ cd ../web && INTERNAL_API_URL=http://localhost:8000 npm run dev
 7. **Edit like this** → drop in a reference video you like → CutPilot measures its pacing, jump cuts,
    punch-ins, zooms, captions, B-roll, music level, colour and intro/outro into a reusable style → **Edit my
    footage like this** → review the style-match report in chat → Preview → Apply.
-8. Export tab → preset → **Render** → play in the preview or download the MP4 (plus SRT/VTT/OTIO/EDL/FCPXML).
+8. **Thumbnail** → pick YouTube / Shorts / Square → **Generate** → refine headline, highlighted word, layout,
+   colour, punch-in and frame (instant re-render); **Cut out subject** removes the background for pop-out looks
+   (blurred/colour backdrop, outline, glow, text behind the subject) → **Download** (JPG or cut-out PNG) or
+   **Use as project thumbnail**.
+9. Export tab → preset → **Render** → play in the preview or download the MP4 (plus SRT/VTT/OTIO/EDL/FCPXML).
 
 ## Documentation
 

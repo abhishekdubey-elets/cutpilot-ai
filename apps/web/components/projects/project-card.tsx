@@ -27,7 +27,7 @@ export function ProjectCard({ project }: { project: Project }) {
         <div className="relative aspect-video w-full bg-panel-2">
           {project.thumbnail_url ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={apiUrl(project.thumbnail_url)} alt="" className="size-full object-cover" />
+            <img src={apiUrl(project.thumbnail_url)} alt="" className="size-full bg-black object-contain" />
           ) : (
             <div className="flex size-full items-center justify-center text-fg-subtle">
               <Film className="size-7" />

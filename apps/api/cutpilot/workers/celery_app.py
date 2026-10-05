@@ -32,6 +32,7 @@ celery_app.conf.update(
         "cutpilot.workers.tasks.ai.*": {"queue": "ai"},
         "cutpilot.workers.tasks.render.*": {"queue": "render"},
         "cutpilot.workers.tasks.style.*": {"queue": "ai"},
+        "cutpilot.workers.tasks.design.*": {"queue": "ai"},
     },
     # Tests run tasks inline.
     task_always_eager=settings.app_env == "test",
@@ -42,6 +43,7 @@ celery_app.conf.update(
         "cutpilot.workers.tasks.ai",
         "cutpilot.workers.tasks.render",
         "cutpilot.workers.tasks.style",
+        "cutpilot.workers.tasks.design",
     ),
 )
 

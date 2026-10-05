@@ -211,6 +211,22 @@ TOOL_SPECS: list[ToolSpec] = [
         },
     ),
     ToolSpec(
+        "design_thumbnail",
+        "Design click-worthy thumbnails (best frames + short headline + bold templates). Starts when the user confirms.",
+        {
+            "type": "object",
+            "properties": {
+                "count": {"type": "integer", "description": "How many variants (1-8)"},
+                "aspect": {"type": "string", "enum": ["16:9", "9:16", "1:1"]},
+                "headline": {
+                    "type": "string",
+                    "description": "Exact thumbnail text if the user gave one (2-5 words)",
+                },
+            },
+            "required": [],
+        },
+    ),
+    ToolSpec(
         "list_style_profiles",
         "List the user's saved editing styles (learned from reference videos with 'Edit Like This').",
         {"type": "object", "properties": {}},
@@ -484,6 +500,18 @@ def run_tool(ts: ToolSession, name: str, args: dict[str, Any]) -> str:
             }
         )
         return "Short generation will start when the user confirms (it appears as a job)."
+    if name == "design_thumbnail":
+        ts.side_effects.append(
+            {
+                "kind": "thumbnails",
+                "count": max(1, min(8, int(args.get("count", 4) or 4))),
+                "aspect": args.get("aspect")
+                if args.get("aspect") in ("16:9", "9:16", "1:1")
+                else "16:9",
+                "headline": (str(args["headline"])[:80] if args.get("headline") else None),
+            }
+        )
+        return "Thumbnail design will start when the user confirms (results appear in the Thumbnail studio)."
     if name == "list_style_profiles":
         from sqlalchemy import select
 

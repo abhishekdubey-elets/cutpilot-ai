@@ -78,6 +78,10 @@ export function useProjectEvents(projectId: string | undefined, handlers: Partia
           qc.invalidateQueries({ queryKey: ["renders", projectId] });
           qc.invalidateQueries({ queryKey: ["exports", projectId] });
         }
+        if (event === "thumbnail_design.completed" || event === "thumbnail_generation.completed") {
+          qc.invalidateQueries({ queryKey: ["thumbnail-designs", projectId] });
+          qc.invalidateQueries({ queryKey: ["thumbnails", projectId] });
+        }
         if (event === "style.updated" || event.startsWith("style_analysis.")) {
           qc.invalidateQueries({ queryKey: ["style-profiles"] });
         }
@@ -105,6 +109,7 @@ export function useProjectEvents(projectId: string | undefined, handlers: Partia
         "thumbnail_generation.progress", "thumbnail_generation.completed", "reframe_tracking.progress", "reframe_tracking.completed",
         "rendering.progress", "rendering.completed", "export.progress", "export.completed", "render.progress", "render.completed",
         "timeline.updated", "transcript.updated", "analysis.updated", "analysis.completed", "chat.message",
+        "thumbnail_design.progress", "thumbnail_design.completed",
         "style_analysis.progress", "style_analysis.completed", "style_apply.progress", "style_apply.completed", "style.updated",
       ];
       for (const n of names) source.addEventListener(n, onAny as EventListener);

@@ -15,6 +15,7 @@ from cutpilot.db.models.jobs import Export, Job, Render
 from cutpilot.db.models.media import MediaAsset, MediaMetadata, UploadSession
 from cutpilot.db.models.project import Project
 from cutpilot.db.models.style import StyleProfile
+from cutpilot.db.models.thumbnail import ThumbnailDesign
 from cutpilot.db.models.timeline import EditOperation, Timeline, TimelineVersion
 from cutpilot.db.models.user import PasswordResetToken, User
 
@@ -36,6 +37,7 @@ __all__ = [
     "Scene",
     "Speaker",
     "StyleProfile",
+    "ThumbnailDesign",
     "Timeline",
     "TimelineVersion",
     "Transcript",

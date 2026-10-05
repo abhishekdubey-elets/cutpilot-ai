@@ -17,6 +17,8 @@ os.environ["OPENAI_API_KEY"] = ""
 os.environ["ANTHROPIC_API_KEY"] = ""
 os.environ["RATE_LIMIT_PER_MINUTE"] = "100000"
 os.environ["AI_RATE_LIMIT_PER_MINUTE"] = "100000"
+# Never fetch the 178 MB segmentation model from tests (cut-out tests stub it or use a local copy).
+os.environ["SEGMENTATION_AUTO_DOWNLOAD"] = "false"
 
 import pytest
 import pytest_asyncio

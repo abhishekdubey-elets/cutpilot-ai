@@ -58,6 +58,9 @@ class Settings(BaseSettings):
     # is returned to the OS after every job instead of staying resident in the worker.
     whisper_subprocess: bool = True
     whisper_cpu_threads: int = 0  # 0 = FFMPEG_THREADS if set, else CTranslate2 default
+    # Background removal (thumbnail cut-outs): explicit model path, else the baked/cached ISNet model.
+    segmentation_model_path: str = ""
+    segmentation_auto_download: bool = True
     # Recycle the worker process after a task when its RSS exceeds this (0 = off).
     worker_max_rss_mb: int = 0
     local_diarization_enabled: bool = False

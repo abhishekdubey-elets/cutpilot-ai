@@ -20,6 +20,10 @@ WORKDIR /app
 COPY --chown=user:user apps/api/pyproject.toml /app/pyproject.toml
 COPY --chown=user:user apps/api/cutpilot/__init__.py /app/cutpilot/__init__.py
 RUN pip install --upgrade pip && pip install -e ".[dev,local-transcription]"
+# Background-removal model (ISNet/DIS, Apache-2.0) for thumbnail cut-outs, verified by SHA-256.
+RUN mkdir -p /opt/cutpilot-models \
+    && curl -fsSL -o /opt/cutpilot-models/isnet-general-use.onnx https://github.com/danielgatis/rembg/releases/download/v0.0.0/isnet-general-use.onnx \
+    && echo "60920e99c45464f2ba57bee2ad08c919a52bbf852739e96947fbb4358c0d964a  /opt/cutpilot-models/isnet-general-use.onnx" | sha256sum -c -
 COPY --chown=user:user apps/api /app
 RUN chmod +x /app/scripts/*.sh
 # Bake the whisper model into the image: no Hub download at runtime (ephemeral disks, rate limits).

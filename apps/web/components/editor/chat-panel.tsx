@@ -200,7 +200,7 @@ function MessageBubble({ projectId, msg }: { projectId: string; msg: ChatMessage
                     <li key={g.label} className="flex justify-between"><span>{g.count} {g.label}</span>{g.seconds > 0 && <span className="text-mono text-fg-subtle">−{formatTime(g.seconds)}</span>}</li>
                   ))}
                   {(p.side_effects ?? []).map((se, i) => (
-                    <li key={i} className="text-fg-muted">→ starts {se.kind === "shorts" ? "Shorts generation" : se.kind === "render" ? "a render" : se.kind}</li>
+                    <li key={i} className="text-fg-muted">→ starts {se.kind === "shorts" ? "Shorts generation" : se.kind === "render" ? "a render" : se.kind === "thumbnails" ? "thumbnail design" : se.kind}</li>
                   ))}
                 </ul>
                 {p.estimated_duration_delta != null && (

@@ -598,112 +598,13 @@ def generate_shorts_task(
 def generate_thumbnails(
     ctx: JobContext, session: Session, *, asset_id: str, top: int = 6
 ) -> dict[str, Any]:
-    import shutil
-    from pathlib import Path
-
-    from cutpilot.ai.expansion import latest_result
-    from cutpilot.core.config import get_settings
-    from cutpilot.db.models import AnalysisResult, MediaMetadata
-    from cutpilot.media.proxy import extract_frames
-    from cutpilot.media.thumbnails import candidate_times, score_frame
-    from cutpilot.storage import build_key, get_storage
+    from cutpilot.services.thumbnail_runtime import score_candidates
 
     asset = session.get(MediaAsset, uuid.UUID(asset_id))
     if asset is None or asset.media_type != "video":
         raise ValidationFailed("Thumbnails need a video asset")
-    project = session.get(Project, asset.project_id)
-    assert project is not None
-    meta = session.execute(
-        select(MediaMetadata).where(MediaMetadata.asset_id == asset.id)
-    ).scalar_one_or_none()
-    duration = float(meta.duration or 0.0) if meta else 0.0
-    scenes = (latest_result(session, asset.id, "scenes") or AnalysisResult(data={})).data.get(
-        "scenes", []
-    )
-    content = (latest_result(session, asset.id, "content") or AnalysisResult(data={})).data
-    vision = (latest_result(session, asset.id, "vision") or AnalysisResult(data={})).data
-    key_times = [
-        float(k["start"]) for k in content.get("aggregate", {}).get("key_statements", [])[:10]
-    ]
-    key_times += [
-        float(f["t"])
-        for f in vision.get("frames", [])
-        if float(f.get("thumbnail_candidate", 0)) >= 0.6
-    ]
-    times = candidate_times(duration, scenes, key_times)
-    work = Path(get_settings().work_dir) / "jobs" / str(ctx.id)
-    storage = get_storage()
-    try:
-        ctx.progress(0.1, f"Scoring {len(times)} candidate frames")
-        proxy = (
-            session.execute(
-                select(MediaAsset).where(
-                    MediaAsset.parent_asset_id == asset.id, MediaAsset.kind == "proxy"
-                )
-            )
-            .scalars()
-            .first()
-            or asset
-        )
-        with storage.as_local_file(proxy.storage_key, suffix=".mp4") as video:
-            frames = extract_frames(video, work / "cand", times, width=640)
-            scored = []
-            for t, f in zip(times, frames, strict=True):
-                s = score_frame(f)
-                scored.append({"time": t, **s})
-            scored.sort(key=lambda x: -x["score"])
-            best = scored[:top]
-            ctx.progress(0.7, "Extracting full-resolution thumbnails")
-        with storage.as_local_file(
-            asset.storage_key, suffix=Path(asset.filename).suffix
-        ) as original:
-            full = extract_frames(original, work / "full", [b["time"] for b in best], width=1920)
-        candidates = []
-        for b, path in zip(best, full, strict=True):
-            out = MediaAsset(
-                id=uuid.uuid4(),
-                project_id=project.id,
-                parent_asset_id=asset.id,
-                kind="thumbnail_candidate",
-                media_type="image",
-                filename=f"thumbnail_{b['time']:.1f}s.jpg",
-                mime_type="image/jpeg",
-                status="ready",
-                storage_key="",
-            )
-            out.storage_key = build_key(project.id, "thumbnails", f"cand_{out.id}.jpg")
-            storage.put_file(out.storage_key, path, "image/jpeg")
-            out.size_bytes = storage.size(out.storage_key)
-            out.extra = {"score": b["score"], "factors": b["factors"], "time": b["time"]}
-            session.add(out)
-            session.flush()
-            candidates.append(
-                {
-                    "asset_id": str(out.id),
-                    "time": b["time"],
-                    "score": b["score"],
-                    "factors": b["factors"],
-                    "face": b.get("face"),
-                }
-            )
-        session.add(
-            AnalysisResult(
-                project_id=project.id,
-                asset_id=asset.id,
-                kind="thumbnails",
-                content_hash=asset.content_hash,
-                params_hash="v1",
-                provider="opencv",
-                data={"candidates": candidates, "evaluated": len(scored)},
-            )
-        )
-        session.commit()
-    finally:
-        shutil.rmtree(work, ignore_errors=True)
-    sync_publisher.publish(
-        "thumbnail_generation.completed",
-        {"asset_id": str(asset.id), "count": len(candidates)},
-        project_id=project.id,
+    candidates = score_candidates(
+        session, asset, top=top, progress=ctx.progress, work_id=str(ctx.id)
     )
     return {"candidates": len(candidates)}
 

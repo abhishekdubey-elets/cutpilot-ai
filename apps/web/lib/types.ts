@@ -408,6 +408,39 @@ export interface ChatProposal {
   style_report?: StyleReport;
 }
 
+/* ── Thumbnail designs ─────────────────────────────────────────────────── */
+
+export type ThumbTemplate = "bold" | "split" | "boxed" | "minimal";
+export type ThumbAspect = "16:9" | "9:16" | "1:1";
+
+export interface ThumbnailDesign {
+  id: string;
+  project_id: string;
+  source_asset_id: string | null;
+  frame_asset_id: string | null;
+  frame_time: number | null;
+  aspect: ThumbAspect;
+  template: ThumbTemplate;
+  headline: string;
+  spec: {
+    highlight?: string | null; side?: string; accent?: string; text_color?: string; zoom?: number; enhance?: boolean; face?: Record<string, number> | null;
+    cutout?: boolean; background?: CutoutBackground; outline?: "none" | "white" | "accent"; glow?: boolean; subject_scale?: number; text_behind?: boolean;
+    subject?: { foreground: number; main_component: number; usable: boolean } | null;
+  };
+  revision: number;
+  width: number;
+  height: number;
+  score: number;
+  factors: Record<string, number> & { layout?: { highlight?: string[]; side?: string; font_size?: number; cutout?: boolean; text_behind?: boolean; text_hidden_share?: number } };
+  is_project_thumbnail: boolean;
+  image_url: string;
+  cutout_url: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type CutoutBackground = "original" | "blur" | "dim" | "color" | "gradient";
+
 /* ── Edit Like This ─────────────────────────────────────────────────────── */
 
 export interface StyleStats {

@@ -43,6 +43,14 @@ errors use `{"error": {"code", "message", "details"}}`. Authentication: httpOnly
 `POST /projects/{id}/reframe/track` · `GET /projects/{id}/broll/search?q=` · `POST …/broll/resolve` ·
 `POST …/broll/place` · `POST /projects/{id}/multicam/sync`
 
+## Thumbnail studio
+`GET /projects/{id}/thumbnail-designs` · `POST …/thumbnail-designs/generate` `{count, aspect, templates?, headline?}`
+(job `THUMBNAIL_DESIGN`) · `GET|PATCH|DELETE …/thumbnail-designs/{did}` (PATCH re-renders: headline, highlight,
+template, aspect, side, accent, text_color, zoom, enhance, frame_asset_id) · `POST …/{did}/duplicate` ·
+`POST …/{did}/use` (project thumbnail, shown on the dashboard) · `GET …/{did}/image[?download=true]` ·
+`GET …/{did}/cutout` (subject with transparent background, PNG). Cut-out fields on PATCH: `cutout`,
+`background` (original|blur|dim|color|gradient), `outline` (none|white|accent), `glow`, `subject_scale` (1–1.4), `text_behind`.
+
 ## Edit Like This
 `GET /style-profiles` · `GET|PATCH|DELETE /style-profiles/{id}` · `POST /style-profiles/{id}/reanalyze` ·
 `POST /projects/{id}/style-profiles` `{asset_id, name?}` (202; analysis job `STYLE_ANALYSIS`) ·

@@ -1,9 +1,10 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowLeft, Bot, ClapperboardIcon, Download, FileText, History, SlidersHorizontal, Smartphone, Wand2 } from "lucide-react";
+import { ArrowLeft, Bot, ClapperboardIcon, Download, FileText, History, ImageIcon, SlidersHorizontal, Smartphone, Wand2 } from "lucide-react";
 import { ShortsDialog } from "@/components/editor/creator-panel";
 import { StyleDialog } from "@/components/editor/style-dialog";
+import { ThumbnailStudio } from "@/components/editor/thumbnail-studio";
 import { Logo } from "@/components/layout/logo";
 import { JobsIndicator } from "@/components/editor/jobs-indicator";
 import { MediaPanel } from "@/components/editor/media-panel";
@@ -26,6 +27,7 @@ export function Editor({ projectId }: { projectId: string }) {
   const { leftTab, rightTab, set } = useEditorStore();
   const [shortsOpen, setShortsOpen] = useState(false);
   const [styleOpen, setStyleOpen] = useState(false);
+  const [thumbOpen, setThumbOpen] = useState(false);
   useProjectEvents(projectId);
   useTimeline(projectId);
   useEffect(() => {
@@ -47,6 +49,8 @@ export function Editor({ projectId }: { projectId: string }) {
           <Button variant="secondary" size="sm" onClick={() => setStyleOpen(true)}><Wand2 /> Edit like this</Button>
           <StyleDialog projectId={projectId} open={styleOpen} onOpenChange={setStyleOpen} />
           <Button variant="secondary" size="sm" onClick={() => setShortsOpen(true)}><Smartphone /> Shorts & Reels</Button>
+          <Button variant="secondary" size="sm" onClick={() => setThumbOpen(true)}><ImageIcon /> Thumbnail</Button>
+          <ThumbnailStudio projectId={projectId} open={thumbOpen} onOpenChange={setThumbOpen} />
           <ShortsDialog projectId={projectId} open={shortsOpen} onOpenChange={setShortsOpen} highlightIds={[]} />
           <Button variant="ghost" size="sm" onClick={() => set({ rightTab: "versions" })}><History /> History</Button>
           <Button size="sm" onClick={() => set({ rightTab: "export" })}><Download /> Export</Button>

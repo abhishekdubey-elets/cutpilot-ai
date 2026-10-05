@@ -357,6 +357,20 @@ async def _run_side_effect(
             settings={},
         )
         return {"kind": "render", "job_id": str(job.id), "render_id": str(render.id)}
+    if kind == "thumbnails":
+        from cutpilot.services import thumbnail_service
+
+        job = await thumbnail_service.start_generation(
+            db,
+            project=project,
+            user=user,
+            asset_id=None,
+            count=int(effect.get("count", 4)),
+            aspect=str(effect.get("aspect", "16:9")),
+            templates=None,
+            headline=effect.get("headline"),
+        )
+        return {"kind": "thumbnails", "job_id": str(job.id)}
     return {"kind": kind, "skipped": True}
 
 

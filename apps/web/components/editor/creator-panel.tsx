@@ -9,7 +9,7 @@ import { Badge, EmptyState } from "@/components/ui/misc";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useAIStatus } from "@/lib/analysis";
-import { ApiError } from "@/lib/api";
+import { ApiError, apiUrl } from "@/lib/api";
 import { useCreatorMutations, useHighlights, useThumbnails } from "@/lib/creator";
 import { useTimelines } from "@/lib/timeline";
 import { useRenders } from "@/lib/render";
@@ -143,7 +143,7 @@ export function ThumbnailsSection({ projectId }: { projectId: string }) {
           {data.candidates.map((c) => (
             <button key={c.asset_id} className="group overflow-hidden rounded-md border border-border bg-panel-2 text-left hover:border-border-strong" onClick={() => { set({ previewSource: { kind: "asset", assetId: c.asset_id } }); setPlayhead(c.time); }} title={Object.entries(c.factors).map(([k, v]) => `${k}: ${Math.round(v * 100)}`).join("\n")}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={c.url} alt="" className="aspect-video w-full object-cover" loading="lazy" />
+              <img src={apiUrl(c.url)} alt="" className="aspect-video w-full object-cover" loading="lazy" />
               <div className="flex items-center justify-between px-1.5 py-1 text-[10.5px]"><span className="text-mono text-fg-subtle">{formatTime(c.time)}</span><span className="font-semibold text-accent">{Math.round(c.score * 100)}</span></div>
             </button>
           ))}
