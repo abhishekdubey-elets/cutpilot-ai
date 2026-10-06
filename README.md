@@ -1,16 +1,3 @@
----
-title: CutPilot AI API
-emoji: 🎬
-colorFrom: purple
-colorTo: indigo
-sdk: docker
-app_port: 7860
-pinned: false
----
-
-<!-- The YAML block above is Hugging Face Spaces metadata: pushing this repository to a Docker Space
-builds the root `Dockerfile` (Redis + API + workers in one container). See docs/DEPLOYMENT.md. -->
-
 <div align="center">
 
 # CutPilot AI
