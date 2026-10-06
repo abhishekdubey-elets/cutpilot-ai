@@ -116,7 +116,16 @@ def timeline_style_stats(
         for t in (scenes_by_asset or {}).get(c.asset_id or "", []):
             if c.source_in + 0.2 < t < c.source_out - 0.2:
                 cuts += 1
-    zooms = sum(1 for c in clips for fx in c.effects if fx.type == "zoom" and fx.enabled)
+    # Zoom *moves* only: held punch-ins are framing changes on cuts, not zooms.
+    zooms = sum(
+        1
+        for c in clips
+        for fx in c.effects
+        if fx.type == "zoom"
+        and fx.enabled
+        and fx.params.get("ease") != "hold"
+        and not fx.params.get("continues")  # the same zoom continuing across a cut
+    )
     captions = [c for t in doc.tracks_of_kind("caption") for c in t.clips]
     broll = sum(
         c.duration
@@ -198,8 +207,11 @@ def build_style_plan(
         for s in ctx.silence.get("segments", []):
             if s["end"] - s["start"] >= keep + 0.2:
                 a, b = s["start"] + keep / 2, s["end"] - keep / 2
-                if b - a >= 0.15:
-                    segs.append({"start": round(a, 3), "end": round(b, 3), "label": "pause"})
+                # Only the parts of the pause still on the timeline (earlier edits may have cut it).
+                for c in [c for t, c in base.clips_for_asset(asset_id) if t.kind == "video"]:
+                    x, y = max(a, c.source_in), min(b, c.source_out)
+                    if y - x >= 0.15:
+                        segs.append({"start": round(x, 3), "end": round(y, 3), "label": "pause"})
         if segs:
             stage1.append(
                 EditOperation(
@@ -242,9 +254,16 @@ def build_style_plan(
     shots: list[tuple[float, float]] = []
     target = _clamp(profile.average_shot_duration, 0.8, 30.0) / max(0.25, k)
     gaps = _word_gaps_timeline(doc1, asset_id, inputs.words) if inputs.words else []
-    want_punch = (
-        options.jump_cuts and profile.jump_cut_frequency > 0 and profile.punch_in_ratio >= 0.25
+    jump_style = profile.jump_cut_frequency > 0 and profile.punch_in_ratio >= 0.25
+    # A hard-cut reference (many short shots, no jump cuts) still means "cut more often": split long
+    # takes too, and punch in on alternate pieces so each cut reads as a new shot.
+    current_avg = timeline_style_stats(
+        doc1, {asset_id: [float(sc["start"]) for sc in ctx.scenes[1:]]}
+    )["average_shot_duration"]
+    hard_cut_pacing = (
+        profile.jump_cut_frequency == 0 and current_avg > 1.5 * profile.average_shot_duration
     )
+    want_punch = options.jump_cuts and (jump_style or hard_cut_pacing)
     for clip in [c for c in vtrack.sorted_clips() if c.kind == "video"]:
         pts = _split_points(clip, target, gaps) if want_punch else []
         for (
@@ -256,7 +275,7 @@ def build_style_plan(
                     time_ref="timeline",
                     timestamp=at,
                     params={"primary_only": True},
-                    reason="Jump cut to match the reference shot length",
+                    reason=f"Cut to match the reference's {profile.average_shot_duration:.1f}s shots",
                     source="ai",
                     confidence=0.8,
                 )
@@ -268,7 +287,12 @@ def build_style_plan(
     if want_punch:
         # As many punch-ins as the reference has per second (its punched jump cuts), spread evenly
         # and never on consecutive shots, so framing alternates like a real jump-cut edit.
-        target_n = round(profile.jump_cut_frequency * profile.punch_in_ratio * after_pacing * k)
+        rate = (
+            profile.jump_cut_frequency * profile.punch_in_ratio
+            if jump_style
+            else 0.5 * len(shots) / max(after_pacing, 1e-6)  # hard cuts: every other piece
+        )
+        target_n = round(rate * after_pacing * k)
         target_n = max(1, min(target_n, len(shots) // 2))
         stride = max(2, len(shots) / target_n)
         picks = sorted({min(len(shots) - 1, round(1 + j * stride)) for j in range(target_n)})
@@ -568,7 +592,7 @@ def build_style_plan(
         "duration": profile.duration,
         "average_shot_duration": profile.average_shot_duration,
         "cuts_per_minute": profile.cuts_per_minute,
-        "zooms_per_minute": round(profile.zoom_frequency * 60, 1),
+        "zooms_per_minute": round(profile.smooth_zoom_frequency * 60, 1),
         "captions": profile.caption.style != "none",
         "broll_ratio": profile.broll_ratio,
         "music": profile.music_presence,

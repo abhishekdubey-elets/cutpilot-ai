@@ -99,7 +99,7 @@ export function playbackAt(doc: TimelineDocument, t: number): Playback {
       if (t >= s && t < s + d) {
         const scale = Number(fx.params.scale ?? 1.12);
         // Punch-ins ("hold") are instant; emphasis zooms ease in quickly in the preview.
-        const p = fx.params.ease === "hold" ? 1 : Math.min(1, (t - s) / Math.min(0.4, d));
+        const p = fx.params.ease === "hold" || fx.params.continues ? 1 : Math.min(1, (t - s) / Math.min(0.4, d));
         zoom = { scale: 1 + (scale - 1) * p, x: Number(fx.params.x ?? 0.5), y: Number(fx.params.y ?? 0.5) };
       }
     }

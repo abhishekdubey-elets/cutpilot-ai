@@ -249,3 +249,46 @@ async def test_thumbnail_designs_are_project_scoped(
     assert (
         await client.get(f"/api/projects/{pid}/thumbnail-designs", headers=headers)
     ).status_code in (403, 404)
+
+
+def test_headline_is_paired_with_the_moment_it_describes() -> None:
+    from cutpilot.services.thumbnail_runtime import frame_in, headline_moment
+
+    segs = [
+        {"start": 0.0, "end": 5.0, "text": "Welcome back to the channel."},
+        {
+            "start": 5.5,
+            "end": 11.0,
+            "text": "First up, the bald eagle. It can spot a rabbit from two miles away.",
+        },
+        {"start": 40.0, "end": 47.0, "text": "Every zebra has a unique stripe pattern."},
+    ]
+    assert headline_moment("Eagle's Vision Secret", segs) == (5.5, 11.0)
+    assert headline_moment("Zebra Stripes Explained", segs) == (40.0, 47.0)
+    assert headline_moment("Mind Blown", segs) is None
+    cands = [
+        {"asset_id": "a", "time": 1.0, "score": 0.9},
+        {"asset_id": "b", "time": 42.0, "score": 0.5},
+    ]
+    assert frame_in(cands, 40.0, 47.0)["asset_id"] == "b"  # type: ignore[index]
+    assert frame_in(cands, 5.5, 11.0) is None  # caller extracts a frame from that moment
+
+
+def test_headline_matching_ignores_channel_filler_words() -> None:
+    from cutpilot.services.thumbnail_runtime import headline_moment
+
+    segs = [
+        {"start": 0.0, "end": 1.8, "text": "Welcome back to the channel."},
+        {"start": 24.2, "end": 25.0, "text": "This is a parrot."},
+    ]
+    assert headline_moment("Parrots Talk Back!", segs) == (24.2, 25.0)
+
+
+def test_wrap_lines_balances_exactly() -> None:
+    from cutpilot.media.thumbnail_design import wrap_lines
+
+    assert wrap_lines("Zebra Stripes: Unique ID".split(), 2) == [
+        ["Zebra", "Stripes:"],
+        ["Unique", "ID"],
+    ]
+    assert wrap_lines(["Hi"], 3) == [["Hi"]]

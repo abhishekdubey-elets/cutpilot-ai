@@ -450,3 +450,51 @@ def test_style_options_parsing() -> None:
     o = StyleApplyOptions.from_dict({"music": False, "intensity": 3})
     assert o.music is False and o.captions is True and o.intensity == 1.0
     assert StyleApplyOptions.from_dict({"intensity": 0.1}).intensity == 0.25
+
+
+def test_hard_cut_reference_still_tightens_long_takes() -> None:
+    from types import SimpleNamespace
+
+    from cutpilot.ai.style import StyleProfileData
+    from cutpilot.ai.style_apply import StyleApplyOptions, StyleInputs, build_style_plan
+    from cutpilot.timeline.engine import add_source_clip
+    from cutpilot.timeline.model import TimelineDocument
+
+    doc = TimelineDocument.empty(timeline_id="t")
+    add_source_clip(doc, asset_id="a1", name="talk", duration=30.0, has_video=True, has_audio=True)
+    words = [{"start": i * 0.5, "end": i * 0.5 + 0.35, "text": f"w{i}"} for i in range(58)]
+    ctx = SimpleNamespace(
+        project=SimpleNamespace(id="p"),
+        asset=SimpleNamespace(id="a1"),
+        document=doc,
+        silence=None,
+        filler=None,
+        content=None,
+        scenes=[],
+        transcript_segments=[],
+        audio_stats=None,
+    )
+    reel = StyleProfileData(
+        duration=13, average_shot_duration=1.4, jump_cut_frequency=0.0, pacing="very_fast"
+    )
+    opts = StyleApplyOptions(
+        pacing=False, captions=False, music=False, color=False, broll=False, intro_outro=False
+    )
+    plan = build_style_plan(None, ctx, reel, opts, StyleInputs(words=words), style_name="Reel")  # type: ignore[arg-type]
+    assert (
+        plan.report["after"]["average_shot_duration"]
+        < 3.0
+        < plan.report["before"]["average_shot_duration"]
+    )
+    assert any(op.type == "zoom" and op.params.get("ease") == "hold" for op in plan.operations)
+
+
+def test_zoom_split_by_a_cut_continues_without_restarting() -> None:
+    from cutpilot.timeline.engine import split_clip
+    from cutpilot.timeline.model import Clip, Effect
+
+    clip = Clip(kind="video", asset_id="a", timeline_start=0, duration=6, source_in=0, source_out=6)
+    clip.effects.append(Effect(type="zoom", start=1.0, duration=4.0, params={"scale": 1.2}))
+    left, right = split_clip(clip, 3.0)  # type: ignore[misc]
+    (lz,), (rz,) = left.effects, right.effects
+    assert lz.params.get("cut_at_end") and rz.params.get("continues") and rz.start == 0.0

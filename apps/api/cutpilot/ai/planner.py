@@ -123,8 +123,12 @@ class EditingPlannerProvider:
         ]
         if rejected:
             log.warning("planner_rejected_ops", count=len(rejected))
-        if edl.estimated_duration_delta is None:
-            edl.estimated_duration_delta = estimate_duration_delta(dry.applied)
+        # Report the measured change, never the model's own estimate (LLMs guess these badly).
+        edl.estimated_duration_delta = (
+            round(dry.document.duration() - ctx.document.duration(), 3)
+            if dry.applied
+            else estimate_duration_delta(dry.applied)
+        )
         return PlanResult(
             edl=edl,
             operations=dry.applied,

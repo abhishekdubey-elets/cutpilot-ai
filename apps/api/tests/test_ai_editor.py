@@ -70,7 +70,7 @@ PLAN_JSON = {
             "confidence": 0.5,
         },
     ],
-    "estimated_duration_delta": None,
+    "estimated_duration_delta": -999.0,  # a wild model guess: must be replaced by the measured change
     "warnings": [],
 }
 
@@ -101,9 +101,9 @@ async def test_direct_edit_planner_expands_macros_and_applies(
     assert "filler_word_removal" in types and types.count("caption") >= 2 and "zoom" in types
     assert any("50" in str(r["operation"].get("start")) for r in proposal["rejected"])
     assert all(o["source"] == "ai" for o in proposal["operations"])
-    assert (
-        proposal["estimated_duration_delta"] is not None
-        and proposal["estimated_duration_delta"] < 0
+    assert -12 < proposal["estimated_duration_delta"] < 0  # measured, not the model's -999
+    assert proposal["duration_after"] == pytest.approx(
+        12 + proposal["estimated_duration_delta"], abs=0.2
     )
     # Silence macro produced a note (no pauses in synthetic audio)
     assert any("silence" in w.lower() for w in proposal["warnings"])

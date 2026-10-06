@@ -87,6 +87,9 @@ def split_clip(clip: Clip, at: float) -> tuple[Clip, Clip] | None:
             r_fx.id = new_id("fx")
             r_fx.start = 0.0
             r_fx.duration = round(fx_end - offset, 6) if fx.duration is not None else None
+            # One effect continues across the cut: no ease-out on the left, no ease-in on the right.
+            l_fx.params = {**l_fx.params, "cut_at_end": True}
+            r_fx.params = {**r_fx.params, "continues": True}
             left.effects.append(l_fx)
             right.effects.append(r_fx)
     left.transition_out = Transition()

@@ -242,7 +242,7 @@ function StyleMatch({ report, name }: { report: StyleReport; name?: string }) {
   const rows: { label: string; key: keyof StyleReport["after"]; fmt: (v: number | boolean) => string; lowerIsCloser?: boolean }[] = [
     { label: "Avg shot", key: "average_shot_duration", fmt: (v) => `${Number(v).toFixed(1)}s` },
     { label: "Cuts / min", key: "cuts_per_minute", fmt: (v) => Number(v).toFixed(0) },
-    { label: "Zooms / min", key: "zooms_per_minute", fmt: (v) => Number(v).toFixed(1) },
+    { label: "Zoom moves / min", key: "zooms_per_minute", fmt: (v) => Number(v).toFixed(1) },
     { label: "Captions", key: "captions", fmt: (v) => (v ? "yes" : "no") },
     { label: "Music", key: "music", fmt: (v) => (v ? "yes" : "no") },
   ];

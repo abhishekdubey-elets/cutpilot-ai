@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import re
 import shutil
 import uuid
 from collections.abc import Callable
@@ -32,6 +33,8 @@ def score_candidates(
     top: int = 6,
     progress: Callable[[float, str], None] | None = None,
     work_id: str | None = None,
+    times: list[float] | None = None,
+    merge: bool = False,
 ) -> list[dict[str, Any]]:
     """Score candidate frames (sharpness, exposure, faces, framing, text-safe area) and store the
     best ones as full-resolution JPEGs (`thumbnail_candidate` assets). Returns the candidate list."""
@@ -44,6 +47,13 @@ def score_candidates(
 
     project = session.get(Project, asset.project_id)
     assert project is not None
+    _prior = (
+        (latest_result(session, asset.id, "thumbnails") or AnalysisResult(data={})).data.get(
+            "candidates"
+        )
+        if merge
+        else None
+    )
     meta = session.execute(
         select(MediaMetadata).where(MediaMetadata.asset_id == asset.id)
     ).scalar_one_or_none()
@@ -61,7 +71,8 @@ def score_candidates(
         for f in vision.get("frames", [])
         if float(f.get("thumbnail_candidate", 0)) >= 0.6
     ]
-    times = candidate_times(duration, scenes, key_times)
+    if times is None:
+        times = candidate_times(duration, scenes, key_times)
     work = Path(get_settings().work_dir) / "jobs" / (work_id or uuid.uuid4().hex)
     storage = get_storage()
     try:
@@ -125,7 +136,14 @@ def score_candidates(
                 content_hash=asset.content_hash,
                 params_hash="v1",
                 provider="opencv",
-                data={"candidates": candidates, "evaluated": len(scored)},
+                data={
+                    "candidates": (
+                        sorted([*candidates, *(_prior or [])], key=lambda c: -float(c["score"]))
+                        if merge
+                        else candidates
+                    ),
+                    "evaluated": len(scored),
+                },
             )
         )
         session.commit()
@@ -263,6 +281,84 @@ def _candidates_for(session: Session, asset: MediaAsset) -> list[dict[str, Any]]
     return out
 
 
+_WORD = re.compile(r"[a-z0-9]+")
+_STOP = {
+    "the",
+    "a",
+    "an",
+    "and",
+    "or",
+    "of",
+    "to",
+    "in",
+    "on",
+    "for",
+    "with",
+    "this",
+    "that",
+    "is",
+    "are",
+    "you",
+    "your",
+    "my",
+    "i",
+    "it",
+    "its",
+    "how",
+    "why",
+    "what",
+    "can",
+    "do",
+    "does",
+    "will",
+    "just",
+    # channel talk that says nothing about the subject
+    "back",
+    "welcome",
+    "channel",
+    "today",
+    "next",
+    "first",
+    "finally",
+    "thanks",
+    "watching",
+    "time",
+    "video",
+    "subscribe",
+    "here",
+    "there",
+    "really",
+    "very",
+    "about",
+}
+
+
+def _stems(text: str) -> set[str]:
+    out = set()
+    for w in _WORD.findall(text.lower().replace("'s", "")):
+        if w in _STOP or len(w) < 3:
+            continue
+        out.add(w[:-1] if w.endswith("s") and len(w) > 4 else w)
+    return out
+
+
+def headline_moment(headline: str, segments: list[dict[str, Any]]) -> tuple[float, float] | None:
+    """The transcript segment a headline is about (most shared words), as (start, end)."""
+    want = _stems(headline)
+    best, best_score = None, 0.0
+    for seg in segments:
+        # Longer shared words are more distinctive ("parrot" beats "talk").
+        overlap = sum(len(w) for w in want & _stems(seg["text"]))
+        if overlap > best_score:
+            best, best_score = seg, overlap
+    return (float(best["start"]), float(best["end"])) if best else None
+
+
+def frame_in(candidates: list[dict[str, Any]], start: float, end: float) -> dict[str, Any] | None:
+    inside = [c for c in candidates if start - 0.3 <= float(c["time"]) <= end + 0.6]
+    return max(inside, key=lambda c: float(c["score"])) if inside else None
+
+
 def diverse(candidates: list[dict[str, Any]], n: int, gap: float = 3.0) -> list[dict[str, Any]]:
     picked: list[dict[str, Any]] = []
     for c in sorted(candidates, key=lambda c: -float(c["score"])):
@@ -310,6 +406,18 @@ def generate_designs(
         raise ValidationFailed("Could not extract usable frames from this video")
     frames = diverse(candidates, max(1, min(count, 4)))
 
+    segments: list[dict[str, Any]] = []
+    transcript_row = current_transcript(session, project.id, asset.id)
+    if transcript_row is not None:
+        segments = [
+            {"start": s.start, "end": s.end, "text": s.text}
+            for s in session.execute(
+                select(TranscriptSegment)
+                .where(TranscriptSegment.transcript_id == transcript_row.id)
+                .order_by(TranscriptSegment.index)
+            ).scalars()
+        ]
+
     report(0.5, "Writing headline options")
     if headline and headline.strip():
         heads = [{"text": clean_headline(headline) or headline.strip()[:60], "highlight": ""}]
@@ -341,6 +449,20 @@ def generate_designs(
         )
     tpls = [t for t in (templates or list(TEMPLATES)) if t in TEMPLATES] or list(TEMPLATES)
 
+    # Show what each headline is about: pick (or extract) a frame from the moment it refers to.
+    head_frames: list[dict[str, Any] | None] = []
+    for head in heads[:count]:
+        moment = headline_moment(head["text"], segments) if segments else None
+        cand = frame_in(candidates, *moment) if moment else None
+        if moment and cand is None:
+            mid = moment[0] + (moment[1] - moment[0]) * 0.4
+            score_candidates(session, asset, top=1, times=[mid], merge=True, work_id=work_id)
+            candidates = _candidates_for(session, asset)
+            cand = frame_in(candidates, *moment)
+        head_frames.append(cand)
+    picked = {c["asset_id"] for c in head_frames if c}
+    frames = [c for c in head_frames if c] + [c for c in frames if c["asset_id"] not in picked]
+
     report(0.52, "Cutting out the subject")
     masks: dict[str, tuple[str | None, dict[str, Any] | None]] = {}
     for cand in frames:
@@ -350,9 +472,9 @@ def generate_designs(
     created = []
     for i in range(count):
         report(0.55 + 0.4 * i / max(1, count), f"Designing thumbnail {i + 1} of {count}")
-        cand = frames[i % len(frames)]
         tpl = tpls[i % len(tpls)]
         head = heads[i % len(heads)]
+        cand = (head_frames[i] if i < len(head_frames) else None) or frames[i % len(frames)]
         mask_key, mask_q = masks.get(cand["asset_id"], (None, None))
         look = CUTOUT_LOOKS.get(tpl) if mask_key and (mask_q or {}).get("usable") else None
         spec = DesignSpec(

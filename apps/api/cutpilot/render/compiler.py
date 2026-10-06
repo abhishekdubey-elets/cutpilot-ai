@@ -224,9 +224,9 @@ class Compiler:
                     terms.append(f"({_f(s - 1)})*between(t,{_f(t0)},{_f(t0 + d)})")
                     continue
                 r = max(0.1, min(0.4, d / 3))
-                terms.append(
-                    f"({_f(s - 1)})*clip(min((t-{_f(t0)})/{_f(r)},({_f(t0 + d)}-t)/{_f(r)}),0,1)"
-                )
+                ease_in = "1" if fx.params.get("continues") else f"(t-{_f(t0)})/{_f(r)}"
+                ease_out = "1" if fx.params.get("cut_at_end") else f"({_f(t0 + d)}-t)/{_f(r)}"
+                terms.append(f"({_f(s - 1)})*clip(min({ease_in},{ease_out}),0,1)")
             z = "1+" + "+".join(terms)
             ax = float(zooms[0].params.get("x", 0.5))
             ay = float(zooms[0].params.get("y", 0.5))

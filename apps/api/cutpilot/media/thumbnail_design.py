@@ -13,7 +13,6 @@ Templates
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from pathlib import Path
@@ -167,32 +166,24 @@ def crop_box(src_w: int, src_h: int, spec: DesignSpec, side: Side) -> tuple[int,
 
 
 def wrap_lines(words: list[str], max_lines: int) -> list[list[str]]:
-    """Split words into ≤ max_lines lines with balanced character counts."""
+    """Split words into ≤ max_lines lines minimising the widest line (exact search: headlines are
+    short), with a small penalty per extra line so short headlines stay on one or two lines."""
+    import itertools
+
     if len(words) <= 1:
         return [words]
-    best: list[list[str]] | None = None
-    best_cost = math.inf
+    best: list[list[str]] = [words]
+    best_cost = float(len(" ".join(words)))
     n = len(words)
-    lines_n = min(max_lines, n)
-    for k in range(1, lines_n + 1):
-        # Greedy balanced split for k lines
-        total = sum(len(w) for w in words) + n - 1
-        target = total / k
-        lines: list[list[str]] = []
-        cur: list[str] = []
-        for w in words:
-            cand = len(" ".join([*cur, w]))
-            if cur and cand > target * 1.15 and len(lines) < k - 1:
-                lines.append(cur)
-                cur = [w]
-            else:
-                cur.append(w)
-        lines.append(cur)
-        widths = [len(" ".join(line)) for line in lines]
-        cost = max(widths) * 1.0 + 0.15 * (len(lines) - 1) * max(widths)
-        if cost < best_cost:
-            best, best_cost = lines, cost
-    return best or [words]
+    for k in range(2, min(max_lines, n) + 1):
+        for cuts in itertools.combinations(range(1, n), k - 1):
+            edges = [0, *cuts, n]
+            lines = [words[i:j] for i, j in itertools.pairwise(edges)]
+            widest = max(len(" ".join(line)) for line in lines)
+            cost = widest * (1 + 0.15 * (k - 1))
+            if cost < best_cost - 1e-9:
+                best, best_cost = lines, cost
+    return best
 
 
 def _text_width(text: str, f: Any, stroke: int = 0) -> int:
