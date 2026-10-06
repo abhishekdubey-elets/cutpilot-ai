@@ -30,8 +30,14 @@ class AnthropicProvider(LLMProvider):
         key = api_key or s.anthropic_api_key
         if not key:
             raise AIProviderError("ANTHROPIC_API_KEY is not configured")
+        from cutpilot.ai.providers.http import ai_limits, ai_timeout, sdk_http_lib
+
+        lib = sdk_http_lib(anthropic)
         self.client = anthropic.Anthropic(
-            api_key=key, timeout=float(s.ai_request_timeout_seconds), max_retries=s.ai_max_retries
+            api_key=key,
+            timeout=ai_timeout(float(s.ai_request_timeout_seconds), lib),
+            max_retries=s.ai_max_retries,
+            http_client=anthropic.DefaultHttpxClient(limits=ai_limits(lib)),
         )
         self.effort = s.anthropic_effort
         # Schemas the API rejected as too complex for constrained decoding → prompted JSON directly.
@@ -157,8 +163,8 @@ class AnthropicProvider(LLMProvider):
             raise AIProviderError(
                 f"Anthropic request failed ({exc.status_code}): {exc.message}"
             ) from exc
-        except anthropic.APIConnectionError as exc:
-            raise AIProviderError(f"Anthropic connection error: {exc}") from exc
+        except anthropic.APIConnectionError as exc:  # includes timeouts
+            raise AIProviderError(f"Anthropic connection error: {exc}", network=True) from exc
         except Exception as exc:  # SDK parse/validation errors
             raise AIProviderError(f"Anthropic request failed: {exc}") from exc
         latency = int((time.perf_counter() - started) * 1000)

@@ -48,6 +48,9 @@ class Settings(BaseSettings):
     anthropic_effort: Literal["low", "medium", "high", "xhigh", "max"] | None = None
     ai_max_retries: int = 2
     ai_request_timeout_seconds: int = 120
+    # When every provider is unreachable (network blip), wait and retry the whole round this many times.
+    ai_network_retry_rounds: int = 2
+    ai_network_retry_wait_seconds: float = 8.0
 
     # Local AI adapters
     local_transcription_enabled: bool = False

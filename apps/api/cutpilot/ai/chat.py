@@ -122,6 +122,16 @@ def run_chat(
     rejected = [
         {"operation": op.model_dump(mode="json"), "reason": why} for op, why in dry.rejected
     ]
+    # Keep the reply honest when staged edits turn out not to apply to the current timeline.
+    if expanded and not dry.applied and not ts.side_effects:
+        already_cut = any("not on the timeline" in why for _, why in dry.rejected)
+        final_text = "Nothing to change — " + (
+            "those parts are already cut from the current timeline."
+            if already_cut
+            else "none of the staged edits apply to the current timeline."
+        )
+    elif dry.rejected:
+        final_text += f"\n\n({len(dry.rejected)} staged change(s) could not be applied to the current timeline and were left out.)"
     delta = (
         ts.plan_delta
         if ts.plan_delta is not None

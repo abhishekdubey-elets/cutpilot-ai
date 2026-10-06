@@ -360,17 +360,42 @@ def run_tool(ts: ToolSession, name: str, args: dict[str, Any]) -> str:
         )
         return f"Staged removal of {len(segs)} segment(s), {sum(s['end'] - s['start'] for s in segs):.1f}s total."
     if name == "remove_silences":
+        min_dur = _num(args.get("min_duration"), 0.0) or 0.0
+        cuts = [
+            c
+            for c in (ctx.silence or {}).get("suggested_cuts", [])
+            if c["end"] - c["start"] >= min_dur
+        ]
+        # Only pauses that are still on the current timeline can be removed.
+        live = [
+            c
+            for c in cuts
+            if ctx.document.source_to_timeline_ranges(
+                asset_id, c["start"], c["end"], kinds=("video", "audio")
+            )
+        ]
+        if not live:
+            return (
+                f"No pauses to remove: {len(cuts)} matching pause(s) were detected in the footage, "
+                "but none are on the current timeline (already cut)."
+                if cuts
+                else "No pauses match that length. Nothing staged."
+            )
         ts.staged.append(
             EditOperation(
                 type="silence_removal",
                 asset_id=asset_id,
-                params={"auto": True, "min_duration": _num(args.get("min_duration"), 0.0) or 0.0},
+                params={"auto": True, "min_duration": min_dur},
                 reason="Remove pauses",
                 source="ai",
                 confidence=0.95,
             )
         )
-        return f"Staged: remove detected pauses ({(ctx.silence or {}).get('count', 0)} candidates, ~{(ctx.silence or {}).get('removable_seconds', 0)}s)."
+        secs = sum(c["end"] - c["start"] for c in live)
+        already = len(cuts) - len(live)
+        return f"Staged: remove {len(live)} pause(s), ~{secs:.1f}s" + (
+            f" ({already} more were already cut)." if already else "."
+        )
     if name == "remove_filler_words":
         ts.staged.append(
             EditOperation(

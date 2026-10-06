@@ -253,3 +253,94 @@ def test_whisper_cli_parses_arguments_before_importing_model() -> None:
 
     with pytest.raises(SystemExit):
         whisper_cli.main(["--model", "tiny"])  # --audio/--out are required
+
+
+def test_router_retries_when_every_provider_is_unreachable(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A network blip (all providers unreachable) is retried; a real error is not."""
+    from cutpilot.ai import router
+    from cutpilot.ai.providers.base import LLMResponse, Message
+    from cutpilot.core import config
+    from cutpilot.core.errors import AIProviderError
+
+    monkeypatch.setattr(config.get_settings(), "ai_network_retry_wait_seconds", 0.0)
+    calls: list[str] = []
+
+    class Flaky:
+        def __init__(self, name: str, fail_times: int, network: bool = True) -> None:
+            self.name, self.fail_times, self.network = name, fail_times, network
+
+        def default_model(self, purpose):  # type: ignore[no-untyped-def]
+            return "m"
+
+        def complete(self, **kw):  # type: ignore[no-untyped-def]
+            calls.append(self.name)
+            if self.fail_times > 0:
+                self.fail_times -= 1
+                raise AIProviderError(f"{self.name} down", network=self.network)
+            return LLMResponse(provider=self.name, model="m", text="ok")
+
+    providers = {"openai": Flaky("openai", 1), "anthropic": Flaky("anthropic", 5)}
+    monkeypatch.setattr(router, "available_providers", lambda: ["openai", "anthropic"])
+    monkeypatch.setattr(router, "_provider", lambda name: providers[name])
+    r = router.AIRouter(None, project_id=None).complete(  # type: ignore[arg-type]
+        operation="t", messages=[Message(role="user", content="hi")]
+    )
+    assert r.text == "ok" and calls == ["openai", "anthropic", "openai"]
+
+    calls.clear()
+    providers.update(
+        {
+            "openai": Flaky("openai", 9, network=False),
+            "anthropic": Flaky("anthropic", 9, network=False),
+        }
+    )
+    with pytest.raises(
+        AIProviderError, match="All AI providers failed — openai down · anthropic down"
+    ):
+        router.AIRouter(None, project_id=None).complete(
+            operation="t", messages=[Message(role="user", content="hi")]
+        )  # type: ignore[arg-type]
+    assert calls == ["openai", "anthropic"]  # non-network failures are not retried
+
+
+def test_router_skips_out_of_credit_provider_and_retries_network_blip(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """OpenAI drops a connection while Anthropic is out of credit: retry OpenAI, stop calling Anthropic."""
+    from cutpilot.ai import router
+    from cutpilot.ai.providers.base import LLMResponse, Message
+    from cutpilot.core import config
+    from cutpilot.core.errors import AIProviderError
+
+    monkeypatch.setattr(config.get_settings(), "ai_network_retry_wait_seconds", 0.0)
+    monkeypatch.setattr(router, "_ACCOUNT_DISABLED", {})
+    calls: list[str] = []
+    state = {"openai_fail": 1}
+
+    class P:
+        def __init__(self, name: str) -> None:
+            self.name = name
+
+        def default_model(self, purpose):  # type: ignore[no-untyped-def]
+            return "m"
+
+        def complete(self, **kw):  # type: ignore[no-untyped-def]
+            calls.append(self.name)
+            if self.name == "anthropic":
+                raise AIProviderError(
+                    "Anthropic request failed (400): Your credit balance is too low"
+                )
+            if state["openai_fail"]:
+                state["openai_fail"] -= 1
+                raise AIProviderError("OpenAI request failed: Connection error.", network=True)
+            return LLMResponse(provider="openai", model="m", text="ok")
+
+    monkeypatch.setattr(router, "available_providers", lambda: ["openai", "anthropic"])
+    monkeypatch.setattr(router, "_provider", lambda name: P(name))
+    msg = [Message(role="user", content="hi")]
+    assert router.AIRouter(None, project_id=None).complete(operation="t", messages=msg).text == "ok"  # type: ignore[arg-type]
+    assert calls == ["openai", "anthropic", "openai"]
+    calls.clear()
+    state["openai_fail"] = 1
+    assert router.AIRouter(None, project_id=None).complete(operation="t", messages=msg).text == "ok"  # type: ignore[arg-type]
+    assert calls == ["openai", "openai"]  # anthropic is skipped while it has no credit

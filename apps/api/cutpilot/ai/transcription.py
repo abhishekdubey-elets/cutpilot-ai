@@ -126,7 +126,19 @@ class OpenAITranscription(TranscriptionProvider):
         s = get_settings()
         if not s.openai_api_key:
             raise AIConfigurationError("OPENAI_API_KEY is required for OpenAI transcription")
-        self.client = OpenAI(api_key=s.openai_api_key, timeout=600, max_retries=s.ai_max_retries)
+        import openai
+        from openai import DefaultHttpxClient
+
+        from cutpilot.ai.providers.http import ai_limits, ai_timeout, sdk_http_lib
+
+        lib = sdk_http_lib(openai)
+
+        self.client = OpenAI(
+            api_key=s.openai_api_key,
+            timeout=ai_timeout(600, lib),
+            max_retries=s.ai_max_retries,
+            http_client=DefaultHttpxClient(limits=ai_limits(lib)),
+        )
         self.model = s.openai_transcription_model
 
     def transcribe(

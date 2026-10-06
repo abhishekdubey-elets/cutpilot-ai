@@ -19,8 +19,18 @@ class OpenAIProvider(LLMProvider):
         key = api_key or s.openai_api_key
         if not key:
             raise AIProviderError("OPENAI_API_KEY is not configured")
+        import openai
+        from openai import DefaultHttpxClient
+
+        from cutpilot.ai.providers.http import ai_limits, ai_timeout, sdk_http_lib
+
+        lib = sdk_http_lib(openai)
+
         self.client = OpenAI(
-            api_key=key, timeout=s.ai_request_timeout_seconds, max_retries=s.ai_max_retries
+            api_key=key,
+            timeout=ai_timeout(s.ai_request_timeout_seconds, lib),
+            max_retries=s.ai_max_retries,
+            http_client=DefaultHttpxClient(limits=ai_limits(lib)),
         )
 
     def default_model(self, purpose: Literal["planner", "vision"]) -> str:
@@ -123,7 +133,10 @@ class OpenAIProvider(LLMProvider):
         try:
             res = self.client.chat.completions.create(**kwargs)
         except Exception as exc:  # SDK-specific errors are wrapped so the router can fall back
-            raise AIProviderError(f"OpenAI request failed: {exc}") from exc
+            import openai
+
+            network = isinstance(exc, (openai.APIConnectionError, openai.APITimeoutError))
+            raise AIProviderError(f"OpenAI request failed: {exc}", network=network) from exc
         latency = int((time.perf_counter() - started) * 1000)
         choice = res.choices[0]
         text = choice.message.content or None

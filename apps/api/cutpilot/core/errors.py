@@ -54,6 +54,14 @@ class AIProviderError(AppError):
     status_code = 502
     code = "ai_provider_error"
 
+    def __init__(
+        self, message: str = "AI provider error", *, network: bool = False, **kwargs: object
+    ):
+        super().__init__(message, **kwargs)  # type: ignore[arg-type]
+        self.network = (
+            network  # the provider was unreachable (DNS/connect/timeout), not a refusal or 4xx
+        )
+
 
 class MediaProcessingError(AppError):
     status_code = 500
